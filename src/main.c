@@ -320,6 +320,7 @@ int do_add(const char* progname, int argc, char** argv) {
   size_t auth_opt  = arg("author",    .opt = true, .multi = true, .type = "str", .desc = "Specify a source author.");
   size_t kw_opt    = arg("keyword",   .opt = true, .multi = true, .type = "str", .desc = "Specify a source keyword.");
   size_t tag_opt   = arg("tag",       .opt = true, .multi = true, .type = "str", .desc = "Specify a source tag.");
+  size_t info_opt  = arg("info",      .opt = true, .type = "bool", .no_value = true, .desc = "Displays source info with new values." );
   size_t help_opt  = arg("help",      .opt = true, .type = "bool", .no_value = true, .desc = "Displays this page and exits with 0." );
 
   if (!arg_parse(&argc, &argv, -1)) {
@@ -363,7 +364,7 @@ int do_add(const char* progname, int argc, char** argv) {
     return 1;
   }
 
-  print_info(&source);
+  if (arg_present(info_opt)) print_info(&source);
   return 0;
 }
 
@@ -522,6 +523,7 @@ int do_edit(const char* progname, int argc, char** argv) {
   size_t kw_opt    = arg("keyword",   .opt = true, .multi = true, .type = "str", .desc = "Specify a source keyword. Replaces the existing list.");
   size_t tag_opt   = arg("tag",       .opt = true, .multi = true, .type = "str", .desc = "Specify a source tag. Replaces the existing list.");
   size_t append_opt  = arg("append",    .opt = true, .type = "bool", .no_value = true, .desc = "Append mode: arguments to list parameters (the one of type `...<type>`) get appended to the relative list." );
+  size_t info_opt  = arg("info",    .opt = true, .type = "bool", .no_value = true, .desc = "Displays source info with new values." );
   size_t help_opt  = arg("help",      .opt = true, .type = "bool", .no_value = true, .desc = "Displays this page and exits with 0." );
 
   if (!arg_parse(&argc, &argv, -1)) {
@@ -565,7 +567,7 @@ int do_edit(const char* progname, int argc, char** argv) {
       return 1;
     }
 
-    print_info(s);
+    if (arg_present(info_opt)) print_info(s);
     return 0;
   }
 
