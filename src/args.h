@@ -7,15 +7,19 @@
 
 #define OPT_ARG_PREFIX "--"
 
+typedef VEC(const char*) values_t;
+
 typedef struct {
   const char* name;
   const char* desc;
   const char* type;
   bool opt;
   bool no_value;
+  bool multi;
   bool present;
   const char* default_val;
   const char* value;
+  values_t values;
 } arg_t;
 
 typedef VEC(arg_t) arg_vec_t;
@@ -31,6 +35,7 @@ struct _arg_def {
   const char* desc;
   const char* type;
   bool no_value;
+  bool multi;
   bool opt;
   const char* default_val;
 };
@@ -43,6 +48,7 @@ size_t __arg_impl(const char* name, struct _arg_def arg_def);
 void        arg_clear_ctx();
 size_t      arg_pos_count();
 const char* arg_value(size_t arg_idx);
+values_t    arg_values(size_t arg_idx);
 bool        arg_present(size_t arg_idx);
 arg_vec_t*  arg_pos_args();
 arg_vec_t*  arg_opt_args();

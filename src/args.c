@@ -39,6 +39,7 @@ size_t __arg_impl(const char* name, struct _arg_def arg_def) {
     .desc = arg_def.desc,
     .type = arg_def.type,
     .no_value = arg_def.no_value,
+    .multi = arg_def.multi,
     .default_val = arg_def.default_val,
     .opt = arg_def.opt,
   };
@@ -63,6 +64,15 @@ const char* arg_value(size_t arg_idx) {
               vec_get(&g_arg_ctx.opt, arg_idx & ~POS_BIT) ;
 
   return arg.present ? arg.value : arg.default_val;
+}
+
+values_t arg_values(size_t arg_idx) {
+  arg_t arg = (arg_idx & POS_BIT)                         ?
+              vec_get(&g_arg_ctx.pos, arg_idx & ~POS_BIT) :
+              vec_get(&g_arg_ctx.opt, arg_idx & ~POS_BIT) ;
+
+  // TODO: defaults also for arrays
+  return arg.present ? arg.values : (values_t){ 0 } ;
 }
 
 bool arg_present(size_t arg_idx) {
@@ -107,7 +117,9 @@ bool arg_parse(int* argc, char*** argv, int limit) {
               g_arg_ctx.last_error_message = sb.data;
               return false;
             }
-            a->value = arg_shift(argc, argv);
+            const char* value = arg_shift(argc, argv);
+            if (a->multi) vec_push(&a->values, value);
+            else          a->value = value;
           }
 
           break;

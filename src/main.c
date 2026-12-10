@@ -142,6 +142,17 @@ void print_info(const source_t* s) {
   }
   sb_reset(&sb);
 
+  if (s->tags.len > 0) {
+    print_heading(stdout, "TAGS");
+    bool first = true;
+    vec_foreach(a, &s->tags) {
+      sb_appendf(&sb, "%s" PRI_SS, first ? "" : ", ", SS_FMT(*a));
+      first = false;
+    }
+    print_paragraph(stdout, ss_from_sb(sb));
+  }
+  sb_reset(&sb);
+
   if (s->abstract.len > 0) {
     print_heading(stdout, "ABSTRACT");
     print_paragraph(stdout, s->abstract);
@@ -283,6 +294,13 @@ int do_search(const char* progname, int argc, char** argv) {
   return 0;
 }
 
+static void ss_vec_from_values(values_t values, ss_vec_t* out, bool append) {
+  if (!append) vec_reset(out);
+  vec_foreach(v, &values) {
+    if (**v) vec_push(out, ss_from_cstr(*v));
+  }
+}
+
 int do_add(const char* progname, int argc, char** argv) {
   arg_clear_ctx();
 
@@ -299,6 +317,9 @@ int do_add(const char* progname, int argc, char** argv) {
   size_t year_opt  = arg("year",      .opt = true, .type = "int", .desc = "Specify the source year.", .default_val = "0");
   size_t type_opt  = arg("type",      .opt = true, .type = "str", .desc = "Specify the source type.", .default_val = "");
   size_t venue_opt = arg("venue",     .opt = true, .type = "str", .desc = "Specify the source venue.", .default_val = "");
+  size_t auth_opt  = arg("author",    .opt = true, .multi = true, .type = "str", .desc = "Specify a source author.");
+  size_t kw_opt    = arg("keyword",   .opt = true, .multi = true, .type = "str", .desc = "Specify a source keyword.");
+  size_t tag_opt   = arg("tag",       .opt = true, .multi = true, .type = "str", .desc = "Specify a source tag.");
   size_t help_opt  = arg("help",      .opt = true, .type = "bool", .no_value = true, .desc = "Displays this page and exits with 0." );
 
   if (!arg_parse(&argc, &argv, -1)) {
@@ -329,6 +350,10 @@ int do_add(const char* progname, int argc, char** argv) {
     .venue     = ss_from_cstr(arg_value(venue_opt)),
     .type      = ss_from_cstr(arg_value(type_opt)),
   };
+
+  ss_vec_from_values(arg_values(auth_opt), &source.authors, false);
+  ss_vec_from_values(arg_values(kw_opt), &source.keywords, false);
+  ss_vec_from_values(arg_values(tag_opt), &source.tags, false);
 
   vec_push(&lib.sources, source);
 
@@ -493,6 +518,10 @@ int do_edit(const char* progname, int argc, char** argv) {
   size_t year_opt  = arg("year",      .opt = true, .type = "int", .desc = "Specify the source year.", .default_val = "0");
   size_t type_opt  = arg("type",      .opt = true, .type = "str", .desc = "Specify the source type.", .default_val = "");
   size_t venue_opt = arg("venue",     .opt = true, .type = "str", .desc = "Specify the source venue.", .default_val = "");
+  size_t auth_opt  = arg("author",    .opt = true, .multi = true, .type = "str", .desc = "Specify a source author. Replaces the existing list.");
+  size_t kw_opt    = arg("keyword",   .opt = true, .multi = true, .type = "str", .desc = "Specify a source keyword. Replaces the existing list.");
+  size_t tag_opt   = arg("tag",       .opt = true, .multi = true, .type = "str", .desc = "Specify a source tag. Replaces the existing list.");
+  size_t append_opt  = arg("append",    .opt = true, .type = "bool", .no_value = true, .desc = "Append mode: arguments to list parameters (the one of type `...<type>`) get appended to the relative list." );
   size_t help_opt  = arg("help",      .opt = true, .type = "bool", .no_value = true, .desc = "Displays this page and exits with 0." );
 
   if (!arg_parse(&argc, &argv, -1)) {
@@ -525,6 +554,10 @@ int do_edit(const char* progname, int argc, char** argv) {
     if(arg_present(year_opt))  s->year      = atoi(arg_value(year_opt)); 
     if(arg_present(venue_opt)) s->venue     = ss_from_cstr(arg_value(venue_opt));
     if(arg_present(type_opt))  s->type      = ss_from_cstr(arg_value(type_opt));
+
+    if(arg_present(auth_opt))  ss_vec_from_values(arg_values(kw_opt),  &s->authors,  arg_present(append_opt));
+    if(arg_present(kw_opt))    ss_vec_from_values(arg_values(kw_opt),  &s->keywords, arg_present(append_opt));
+    if(arg_present(tag_opt))   ss_vec_from_values(arg_values(tag_opt), &s->tags,     arg_present(append_opt));
 
     if(!serialize_library_to_file(arg_value(lib_opt), &lib)) {
       print_heading(stderr, "ERROR");
@@ -605,7 +638,8 @@ void print_arg(FILE* stream, const arg_t* arg) {
   if (arg->opt) sb_appendf(&sb, OPT_ARG_PREFIX "%-13s ", arg->name);
   else          sb_appendf(&sb, "%-15s ", arg->name);
 
-  sb_appendf(&sb, "%-8s ", arg->no_value ? "" : arg->type);
+  sb_appendf(&sb, "%3s", arg->multi ? "..." : "");
+  sb_appendf(&sb, "%-5s", arg->no_value ? "" : arg->type);
   sb_appendf(&sb, "%s ", arg->desc);
   if (arg->default_val)
     sb_appendf(&sb, "DEFAULT: %s.", arg->default_val);
