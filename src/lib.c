@@ -2,9 +2,32 @@
 
 #include "display.h"
 
+// decodes the escapes written by append_quoted, anything else is kept as is
+static ss_t unescape(ss_t s) {
+  if (ss_index_of(s, '\\') == s.len) return s;
+
+  sb_t sb = { 0 };
+  for (size_t i=0; i < s.len; i++) {
+    char c = s.data[i];
+    if (c == '\\' && i + 1 < s.len) {
+      switch (s.data[i + 1]) {
+        case '"':  c = '"';  i++; break;
+        case '\\': c = '\\'; i++; break;
+        case 'n':  c = '\n'; i++; break;
+        case 'r':  c = '\r'; i++; break;
+        case 't':  c = '\t'; i++; break;
+      }
+    }
+    sb_n_append(&sb, &c, 1);
+  }
+
+  return ss_from_sb(sb);
+}
+
 static ss_t parse_field_str(ss_t src) {
   src = ss_trim(ss_advance_after(src, "="));
-  return ss_sub(src, 1, src.len -1); //trim quotes
+  ss_t str = ss_sub(src, 1, src.len -1); //trim quotes
+  return ss_starts_with_cstr(src, "\"") ? unescape(str) : str;
 }
 
 static int parse_field_int(ss_t src) {
@@ -28,7 +51,8 @@ static void parse_field_str_array(ss_t* src, ss_vec_t* out) {
       while (s.len && *s.data != q) {
         ss_advance_by_in_place(&s, (q == '"' && *s.data == '\\' && s.len > 1) ? 2 : 1);
       }
-      vec_push(out, ss_from_extents(start, s.data));
+      ss_t str = ss_from_extents(start, s.data);
+      vec_push(out, q == '"' ? unescape(str) : str);
     }
     if (s.len) ss_advance_by_in_place(&s, 1);
   }
@@ -106,25 +130,48 @@ bool deserialize_library_from_file(const char* path, library_t* library) {
   return deserialize_library(ss_from_sb(sb), library);
 }
 
+static void append_quoted(sb_t* sb, ss_t s) {
+  sb_append(sb, "\"");
+  for (size_t i=0; i < s.len; i++) {
+    switch (s.data[i]) {
+      case '"':  sb_append(sb, "\\\""); break;
+      case '\\': sb_append(sb, "\\\\"); break;
+      case '\n': sb_append(sb, "\\n");  break;
+      case '\r': sb_append(sb, "\\r");  break;
+      case '\t': sb_append(sb, "\\t");  break;
+      default:   sb_n_append(sb, &s.data[i], 1);
+    }
+  }
+  sb_append(sb, "\"");
+}
+
+static void append_field_str(sb_t* sb, const char* name, ss_t value) {
+  sb_appendf(sb, "%s = ", name);
+  append_quoted(sb, value);
+  sb_append(sb, "\n");
+}
+
 static void serialize_source(sb_t* sb, const source_t* source) {
   sb_appendf(sb, "[[source]]\n");
 
   sb_appendf(sb, "id = %d\n", source->id);
-  sb_appendf(sb, "title = \"" PRI_SS "\"\n", SS_FMT(source->title));
+  append_field_str(sb, "title", source->title);
   sb_appendf(sb, "authors = ["); {
     bool first = true;
     vec_foreach(author, &source->authors) {
-      sb_appendf(sb, "%s\"" PRI_SS "\"", first ? "" : ", ", SS_FMT(*author));
+      if (!first) sb_append(sb, ", ");
+      append_quoted(sb, *author);
       first = false;
     }
     sb_appendf(sb, "]\n");
   }
-  sb_appendf(sb, "path = \""  PRI_SS "\"\n", SS_FMT(source->path));
+  append_field_str(sb, "path", source->path);
   sb_appendf(sb, "relevance = %d\n", source->relevance);
   sb_appendf(sb, "tags = ["); {
     bool first = true;
     vec_foreach(tag, &source->tags) {
-      sb_appendf(sb, "%s\"" PRI_SS "\"", first ? "" : ", ", SS_FMT(*tag));
+      if (!first) sb_append(sb, ", ");
+      append_quoted(sb, *tag);
       first = false;
     }
     sb_appendf(sb, "]\n");
@@ -132,23 +179,24 @@ static void serialize_source(sb_t* sb, const source_t* source) {
   sb_appendf(sb, "keywords = ["); {
     bool first = true;
     vec_foreach(kw, &source->keywords) {
-      sb_appendf(sb, "%s\"" PRI_SS "\"", first ? "" : ", ", SS_FMT(*kw));
+      if (!first) sb_append(sb, ", ");
+      append_quoted(sb, *kw);
       first = false;
     }
     sb_appendf(sb, "]\n");
   }
-  sb_appendf(sb, "doi = \"" PRI_SS "\"\n", SS_FMT(source->doi));
-  sb_appendf(sb, "issn = \"" PRI_SS "\"\n", SS_FMT(source->issn));
-  sb_appendf(sb, "url = \"" PRI_SS "\"\n", SS_FMT(source->url));
-  sb_appendf(sb, "abstract = \"" PRI_SS "\"\n", SS_FMT(source->abstract));
+  append_field_str(sb, "doi", source->doi);
+  append_field_str(sb, "issn", source->issn);
+  append_field_str(sb, "url", source->url);
+  append_field_str(sb, "abstract", source->abstract);
 
   sb_appendf(sb, "year = %d\n", source->year);
-  sb_appendf(sb, "type = \"" PRI_SS "\"\n", SS_FMT(source->type));
-  sb_appendf(sb, "venue = \"" PRI_SS "\"\n", SS_FMT(source->venue));
+  append_field_str(sb, "type", source->type);
+  append_field_str(sb, "venue", source->venue);
 }
 
 void serialize_library(sb_t* sb, const library_t* library) {
-  sb_appendf(sb, "name = \"" PRI_SS "\"\n", SS_FMT(library->name));
+  append_field_str(sb, "name", library->name);
 
   vec_foreach(p, &library->sources) {
     sb_appendf(sb, "\n");
