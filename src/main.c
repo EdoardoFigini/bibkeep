@@ -617,12 +617,12 @@ int do_help(const char* progname, int argc, char** argv) {
 }
 
 command_t commands[] = {
+  COMMAND("new",    do_new,    "Creates a new library."),
+  COMMAND("add",    do_add,    "Adds a source to a library."),
   COMMAND("list",   do_list,   "Lists all sources in a library."),
   COMMAND("info",   do_info,   "Displays informations on a source."),
-  COMMAND("search", do_search, "Search for a source."),
-  COMMAND("add",    do_add,    "Adds a source to a library."),
   COMMAND("edit",   do_edit,   "Edits a source."),
-  COMMAND("new",    do_new,    "Creates a new library."),
+  COMMAND("search", do_search, "Search for a source."),
   COMMAND("bibtex", do_bibtex, "Outputs a BibTeX entry for a source."),
   COMMAND("help",   do_help,   "Displays this page and exits with 0."),
 };
@@ -641,7 +641,7 @@ void print_arg(FILE* stream, const arg_t* arg) {
   else          sb_appendf(&sb, "%-15s ", arg->name);
 
   sb_appendf(&sb, "%3s", arg->multi ? "..." : "");
-  sb_appendf(&sb, "%-5s", arg->no_value ? "" : arg->type);
+  sb_appendf(&sb, "%-5s ", arg->no_value ? "" : arg->type);
   sb_appendf(&sb, "%s ", arg->desc);
   if (arg->default_val)
     sb_appendf(&sb, "DEFAULT: %s.", arg->default_val);
